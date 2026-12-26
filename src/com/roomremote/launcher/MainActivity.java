@@ -114,6 +114,7 @@ public class MainActivity extends Activity {
     private SunLight sunLight;
     private SunView sun;
     private MoonView moon;
+    private Clouds clouds;
     private boolean nightShown = true;
     private int sunTest = -1;   // minutes after midnight IST, set by `am start --ei sun N`, for checking the sun at other hours
     private final android.os.Handler clock = new android.os.Handler();
@@ -164,6 +165,9 @@ public class MainActivity extends Activity {
         moon = new MoonView(this);
         moon.setVisibility(View.GONE);
         behind.addView(moon, new FrameLayout.LayoutParams(dp(300), dp(300), Gravity.TOP | Gravity.START));
+        clouds = new Clouds(this);
+        behind.addView(clouds, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // Snow, petals, rain or leaves in front of the sky, then the ground the lamp stands on.
         falling = new Falling(this);
@@ -534,7 +538,7 @@ public class MainActivity extends Activity {
         int stage = look == Look.WINTER ? 0 : 1;
         if (look == Look.SPRING) stage = Math.max(1, Math.min(4, 1 + (Season.today() % 10000 >= 301 ? 13 + Season.today() % 100 : Season.today() % 100 - 16) / 6));
         decor.set(look, Season.special() == Season.DIWALI ? 0 : stage, dim);
-        diyas.set(Decor.DIYAS, Season.special() == Season.DIWALI ? 1 : 0, dim);
+        diyas.set(Decor.DIYAS, Season.special() == Season.DIWALI && nightNow() && !Season.raining() ? 1 : 0, dim)   /* lit after sunset */;
     }
 
     private int testVisitor;   // set by `am start --ei visitor N`: play that one next
@@ -548,14 +552,14 @@ public class MainActivity extends Activity {
             t.show(0f, full ? 1f : 0f);
             if (!t.small && full != Helper.brings(look)) jobs.add(t);
         }
-        if (look != Look.MONSOON || Season.raining()) falling.start(look); else falling.stop();
+        air();
 
         android.content.SharedPreferences sp = getSharedPreferences("room", MODE_PRIVATE);
         boolean again = sp.getInt("visited", 0) == Season.today();
         sp.edit().putInt("visited", Season.today()).apply();
         Collections.shuffle(jobs, r);
         jobs = new ArrayList<>(jobs.subList(0, Math.min(jobs.size(), 1 + r.nextInt(3))));
-        if (testVisitor > 0 || !again || r.nextInt(3) > 0) helper.start(look, jobs, 3500); else helper.stop();
+        if (testVisitor > 0 || !again || r.nextInt(3) > 0) helper.start(look, nightNow(), jobs, 3500); else helper.stop();
         if (testVisitor > 0) visitors.play(testVisitor);
         else if (!again || r.nextInt(3) == 0) visitors.play(Visitors.pick(nightNow(), again));
         testVisitor = 0;
@@ -571,6 +575,11 @@ public class MainActivity extends Activity {
         }
     };
 
+    /** Whatever falls in this season, for as long as the home screen shows; rain only while it really rains. */
+    private void air() {
+        if (resumed && editor == null && (look != Look.MONSOON || Season.raining())) falling.start(look); else falling.stop();
+    }
+
     private void settle() {
         falling.stop();
         helper.stop();
@@ -580,7 +589,7 @@ public class MainActivity extends Activity {
     /** Follow the calendar and the weather (or the test switches). */
     private void checkSeason() {
         boolean newDay = Season.today() != daySeen, newLook = Season.look() != look;
-        if (!newDay && !newLook) return;
+        if (!newDay && !newLook) { updateSky(); air(); return; }                            // it may have started or stopped raining
         daySeen = Season.today();
         look = Season.look();
         if (newLook) backdrop.refresh();
@@ -617,6 +626,7 @@ public class MainActivity extends Activity {
         if (night == nightShown) return;
         boolean running = lamp.getWidth() > 0;
         nightShown = night;
+        if (first != null) decorate();
         ground.set(look, dim, night);
         backdrop.setLampLit(night);
         lamp.setVisibility(night ? View.VISIBLE : View.GONE);
@@ -634,6 +644,11 @@ public class MainActivity extends Activity {
     }
 
     /** The sun crosses the sky by day, the moon by night, on Indian time. */
+    /** A colour washed out by cloud: most of the way to a cold white. */
+    private static int pale(int c) {
+        return 0xFF000000 | ((c >> 16 & 255) + 3 * 0xE4) / 4 << 16 | ((c >> 8 & 255) + 3 * 0xEB) / 4 << 8 | ((c & 255) + 3 * 0xF2) / 4;
+    }
+
     private void updateSky() {
         if (sun == null || moon == null || sunLight == null) return;
         java.util.Calendar c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kolkata"));
@@ -641,6 +656,8 @@ public class MainActivity extends Activity {
         int[] rs = sunTimes(c);
         boolean night = rs != null && (now < rs[0] || now >= rs[1]);
         applyDayNight(night);
+        int sky = Season.sky();
+        clouds.set(sky, dim);
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         float horizon = dm.heightPixels * 0.40f;
         if (rs == null) { sun.setVisibility(View.GONE); sunLight.setVisibility(View.GONE); moon.setVisibility(View.GONE); return; }
@@ -660,20 +677,21 @@ public class MainActivity extends Activity {
             int col = 0xFF000000 | ((int) (((low >> 16 & 255) * (1 - k)) + ((noon >> 16 & 255) * k)) << 16)
                     | ((int) (((low >> 8 & 255) * (1 - k)) + ((noon >> 8 & 255) * k)) << 8)
                     | (int) (((low & 255) * (1 - k)) + ((noon & 255) * k));
-            boolean wet = Season.raining();                                    // behind the clouds
-            sun.setSun(col, edge * (dim ? 0.55f : 0.9f) * (wet ? 0.3f : 1f));
+            boolean clear = sky == Season.CLEAR, snow = sky == Season.SNOW;
+            if (!clear) col = pale(col);
+            sun.setSun(col, edge * (dim ? 0.55f : 0.9f) * (clear ? 1f : snow ? 0.55f : 0.8f), !clear);
             sun.setTranslationX(dm.widthPixels * (0.10f + 0.80f * fc) - dp(150));
             sun.setTranslationY(horizon - high * (horizon - apex) - dp(150));
-            sun.setVisibility(edge > 0.02f ? View.VISIBLE : View.GONE);
+            sun.setVisibility(edge > 0.02f && sky != Season.RAIN ? View.VISIBLE : View.GONE);
             // the light the sun throws on the room: warm orange near the horizon, pale at noon, strongest when it is high
             int lowL = 0xFFFF9A5A, noonL = 0xFFFFEBB0;
             int colL = 0xFF000000 | ((int) (((lowL >> 16 & 255) * (1 - k)) + ((noonL >> 16 & 255) * k)) << 16)
                     | ((int) (((lowL >> 8 & 255) * (1 - k)) + ((noonL >> 8 & 255) * k)) << 8)
                     | (int) (((lowL & 255) * (1 - k)) + ((noonL & 255) * k));
-            sunLight.setLight(colL, edge * (0.55f + 0.45f * high) * (wet ? 0.35f : 1f));
+            sunLight.setLight(clear ? colL : pale(colL), edge * (0.55f + 0.45f * high) * (clear ? 1f : snow ? 0.3f : 0.5f));
             sunLight.setTranslationX(dm.widthPixels * (0.10f + 0.80f * fc) - dp(180));
             sunLight.setTranslationY(horizon - high * (horizon - apex) - dp(180));
-            sunLight.setVisibility(edge > 0.02f && !dim ? View.VISIBLE : View.GONE);
+            sunLight.setVisibility(edge > 0.02f && !dim && sky != Season.RAIN ? View.VISIBLE : View.GONE);
         }
         // the moon, across the whole night
         int since = now >= rs[1] ? now - rs[1] : now + 1440 - rs[1];
@@ -683,10 +701,10 @@ public class MainActivity extends Activity {
         float medge = Math.max(0f, Math.min(1f, Math.min((g + 0.03f) / 0.06f, (1.03f - g) / 0.06f)));
         float mhorizon = dm.heightPixels * 0.27f, mapex = dm.heightPixels * 0.11f;   // above the icons, so it is never hidden
         if (night && since >= 0 && since <= nightLen) {
-            moon.set(MoonView.phaseNow(), medge * 0.7f);
+            moon.set(MoonView.phaseNow(), medge * (sky == Season.CLEAR ? 0.7f : 0.3f));               // faint through cloud
             moon.setTranslationX(dm.widthPixels * (0.10f + 0.80f * gc) - dp(150));
             moon.setTranslationY(mhorizon - mhigh * (mhorizon - mapex) - dp(150));
-            moon.setVisibility(medge > 0.02f ? View.VISIBLE : View.GONE);
+            moon.setVisibility(medge > 0.02f && sky != Season.RAIN ? View.VISIBLE : View.GONE);
         } else {
             moon.setVisibility(View.GONE);
         }
@@ -1150,6 +1168,7 @@ public class MainActivity extends Activity {
         clockBox.setVisibility(View.VISIBLE);
         if (!join(chosen).equals(savedAtOpen)) rebuild();
         else editBtn.requestFocus();
+        air();
     }
 
     private int dp(int v) {

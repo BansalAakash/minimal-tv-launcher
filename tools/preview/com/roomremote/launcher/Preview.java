@@ -19,6 +19,7 @@ public final class Preview {
 
     static void one(String out, int day, int sky, boolean night, boolean dim, int visitor, long ms) throws Exception {
         ValueAnimator.live.clear();
+        ValueAnimator.seek(0);
         Season.test = day;
         Weather.test = sky;
         int look = Season.look(), W = 1920, H = 1080, d = 2;
@@ -30,6 +31,9 @@ public final class Preview {
         b.setDim(dim); b.setLamp(120, H - 380 + 70, H - 16); b.setLampLit(night);
         b.at(0, 0, W, H).render(g);
         new DotGrid(c, 44, 1.4f, dim ? 0x16FAF9F5 : 0x1A141413).at(0, 0, W, H).render(g);
+        int above = Season.sky();                          // the sun as at noon, by MainActivity.updateSky's rules
+        if (!night && above != Season.RAIN) { SunView su = new SunView(c); su.setSun(above == Season.CLEAR ? 0xFFFFEDB0 : 0xFFEAEBE1, above == Season.CLEAR ? 0.9f : above == Season.SNOW ? 0.5f : 0.72f, above != Season.CLEAR); su.at(W / 2 - 300, 162 - 300, 600, 600).render(g); }
+        Clouds cl = new Clouds(c); cl.set(above, dim); cl.at(0, 0, W, H).render(g);
         Falling f = new Falling(c); f.at(0, 0, W, H);
         if (look != Look.MONSOON || Season.raining()) f.start(look); else f.stop();
         Ground gr = new Ground(c, 120); gr.set(look, dim, night); gr.at(0, H - 58 * d, W, 58 * d);
@@ -37,7 +41,7 @@ public final class Preview {
         Decor de = new Decor(c), di = new Decor(c);
         boolean diwali = Season.special() == Season.DIWALI;
         de.set(look, diwali ? 0 : look == Look.WINTER ? 0 : 4, dim); de.at(W - 46 * d - 77 * d, H - 112 * d, 77 * d, 100 * d);
-        di.set(Decor.DIYAS, diwali ? 1 : 0, dim); di.at(140 * d, H - 60 * d, W - 180 * d, 60 * d);
+        di.set(Decor.DIYAS, diwali && night ? 1 : 0, dim); di.at(140 * d, H - 60 * d, W - 180 * d, 60 * d);
         LampView l = new LampView(c); l.setOn(!dim); l.at(28, H - 16 - 380, 184, 380);
         List<TileTop> tops = new ArrayList<>(), jobs = new ArrayList<>();
         Helper h = new Helper(c); h.at(0, 0, 84, 84);
@@ -50,7 +54,7 @@ public final class Preview {
             if (full != Helper.brings(look) && (i == 4 || i == 5)) jobs.add(t);
             tops.add(t);
         }
-        h.start(look, jobs, 3500);
+        h.start(look, night, jobs, 3500);
         ValueAnimator.seek(ms / 2);
         ValueAnimator.seek(ms);
         f.render(g); gr.render(g); v.render(g); de.render(g); di.render(g);

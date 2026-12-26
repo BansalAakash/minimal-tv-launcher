@@ -12,6 +12,7 @@ final class SunView extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int color = 0xFFFFE08A;
     private float strength = 1f;
+    private boolean veiled;
 
     SunView(Context c) {
         super(c);
@@ -19,10 +20,12 @@ final class SunView extends View {
         setFocusable(false);
     }
 
-    void setSun(int c, float s) {
-        if (c == color && Math.abs(s - strength) < 0.02f) return;
+    /** Veiled: behind cloud, only a pale patch of light with no disc. */
+    void setSun(int c, float s, boolean behindCloud) {
+        if (c == color && behindCloud == veiled && Math.abs(s - strength) < 0.02f) return;
         color = c;
         strength = s;
+        veiled = behindCloud;
         invalidate();
     }
 
@@ -33,6 +36,7 @@ final class SunView extends View {
                 new int[]{((int) (0x88 * strength) << 24) | rgb, ((int) (0x44 * strength) << 24) | rgb, ((int) (0x14 * strength) << 24) | rgb, rgb},
                 new float[]{0.12f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP));
         cv.drawCircle(cx, cy, r, p);
+        if (veiled) return;
         p.setShader(new RadialGradient(cx, cy, r * 0.2f,
                 new int[]{((int) (0xFF * strength) << 24) | 0xFFFFFF, ((int) (0xF0 * strength) << 24) | rgb, rgb},
                 new float[]{0f, 0.78f, 1f}, Shader.TileMode.CLAMP));

@@ -55,6 +55,15 @@ final class Season {
         }
     }
 
+    static final int CLEAR = 0, HAZY = 1, SNOW = 2, RAIN = 3;
+
+    /** The sky that goes with what is falling: nobody sees the sun in the rain. */
+    static int sky() {
+        if (raining()) return RAIN;
+        int l = look();
+        return l == Look.WINTER ? SNOW : l == Look.MONSOON ? HAZY : CLEAR;
+    }
+
     /** The day's own greeting, or null. */
     static String greeting() {
         switch (special()) {

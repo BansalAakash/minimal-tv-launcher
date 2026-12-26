@@ -23,9 +23,9 @@ final class Visitors extends FrameLayout {
     static final int BALLOON = 1, PLANE = 2, BIRDS = 3, BUTTERFLY = 4, STAR = 5, LANTERN = 6, UFO = 7, PENGUIN = 8,
             SLEIGH = 9, KITE = 10, TRICOLOUR_KITE = 11, HEART = 12, FIREWORKS = 13, HOLI = 14, BOAT = 15;
     private static final int[][] DAY = {   // in the order of the seasons in Look
-        {PENGUIN, BALLOON, BIRDS, PLANE}, {BUTTERFLY, BIRDS, BALLOON, PLANE}, {KITE, BALLOON, BUTTERFLY, PLANE}, {BOAT, BIRDS, PLANE}, {BIRDS, PLANE, BALLOON, KITE}};
+        {PENGUIN, BIRDS}, {BUTTERFLY, BIRDS, BALLOON, PLANE}, {KITE, BALLOON, BUTTERFLY, PLANE}, {BOAT, BIRDS, PLANE}, {BIRDS, PLANE, BALLOON, KITE}};
     private static final int[][] NIGHT = {
-        {STAR, PENGUIN, LANTERN, UFO}, {STAR, LANTERN, UFO}, {STAR, LANTERN, UFO}, {BOAT, UFO, LANTERN}, {STAR, LANTERN, UFO}};
+        {PENGUIN, LANTERN, UFO}, {STAR, LANTERN, UFO}, {STAR, LANTERN, UFO}, {BOAT, UFO, LANTERN}, {STAR, LANTERN, UFO}};
     private static final int[][] BURSTS = {   // colours of the fireworks and of the Holi powder
         {0xFFFFC857, 0xFFFF6B6B, 0xFF7BD3EA, 0xFFC3A6FF, 0xFF9BE28A}, {0xFFE8408A, 0xFFF7B32B, 0xFF35B56A, 0xFF3F8CE8, 0xFF9B4FD0}};
 
@@ -47,15 +47,16 @@ final class Visitors extends FrameLayout {
 
     /** The visitor for today; `again` picks at random instead, for later visits on the same day. */
     static int pick(boolean night, boolean again) {
-        switch (Season.special()) {
-            case Season.CHRISTMAS: return SLEIGH;
-            case Season.FIREWORKS: case Season.DIWALI: return FIREWORKS;
-            case Season.KITES: return KITE;
-            case Season.TRICOLOUR: return TRICOLOUR_KITE;
+        if (Season.raining()) return BOAT;                                     // nothing flies in the rain
+        switch (Season.special()) {                                            // some things belong to the day, some to the night
+            case Season.CHRISTMAS: if (night) return SLEIGH; break;
+            case Season.FIREWORKS: case Season.DIWALI: if (night) return FIREWORKS; break;
+            case Season.KITES: return night ? LANTERN : KITE;
+            case Season.TRICOLOUR: if (!night) return TRICOLOUR_KITE; break;
             case Season.HEARTS: return HEART;
-            case Season.HOLI: return HOLI;
+            case Season.HOLI: if (!night) return HOLI; break;
         }
-        int[] who = Season.raining() ? new int[]{BOAT} : (night ? NIGHT : DAY)[Season.look()];
+        int[] who = (night ? NIGHT : DAY)[Season.look()];
         return who[again ? new Random().nextInt(who.length) : Math.floorMod(Mood.day(), who.length)];
     }
 

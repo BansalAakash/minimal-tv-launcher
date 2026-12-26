@@ -7,6 +7,6 @@ JAR=$HOME/android-sdk/platforms/android-34/android.jar
 mkdir -p "$OUT"
 cd "$SRC"
 javac -nowarn -Xlint:-options -d "$OUT" -cp "$JAR" -sourcepath "$HERE/shim" $(find "$HERE/shim" -name '*.java') "$HERE/com/roomremote/launcher/Preview.java" \
-  Backdrop.java Beat.java DotGrid.java Falling.java Ground.java Visitors.java Decor.java LampView.java TileTop.java Helper.java Look.java Mood.java Season.java Weather.java
+  Backdrop.java Beat.java Clouds.java SunView.java DotGrid.java Falling.java Ground.java Visitors.java Decor.java LampView.java TileTop.java Helper.java Look.java Mood.java Season.java Weather.java
 cd - >/dev/null
 java -Djava.awt.headless=true -cp "$OUT:$JAR" com.roomremote.launcher.Preview "$@"

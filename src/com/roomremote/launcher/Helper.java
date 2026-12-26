@@ -12,8 +12,8 @@ import android.view.animation.LinearInterpolator;
 import java.util.List;
 
 /**
- * The season's little worker, who hops onto a few cards and tidies them: a penguin sweeps the snow off, a bee brings
- * flowers, a monkey pulls out awnings, a frog splashes the rainwater away, a squirrel sweeps up the leaves.
+ * The season's little worker, who hops onto a few cards and tidies them: a penguin sweeps the snow off, a bee (a
+ * firefly at night) brings flowers, a monkey pulls out awnings, a frog splashes the rainwater away, a squirrel sweeps up the leaves.
  * One small picture, drawn once per season and moved by the GPU.
  */
 final class Helper extends View {
@@ -22,6 +22,7 @@ final class Helper extends View {
     private final float dp;
     private final int[] a = new int[2];
     private int look = -1;
+    private boolean night;
     private ValueAnimator anim;
     private final Beat beat = new Beat();
     private List<TileTop> jobs;
@@ -37,11 +38,11 @@ final class Helper extends View {
     /** Do these bring something to the card (flowers, shade), or take it away? */
     static boolean brings(int look) { return look == Look.SPRING || look == Look.SUMMER; }
 
-    void start(int newLook, List<TileTop> tiles, long delay) {
+    void start(int newLook, boolean nightNow, List<TileTop> tiles, long delay) {
         stop();
         if (tiles.isEmpty()) return;
         jobs = tiles;
-        if (look != newLook) { look = newLook; invalidate(); }
+        if (look != newLook || night != nightNow) { look = newLook; night = nightNow; invalidate(); }
         final float total = tiles.size() * (HOP + WORK) + HOP;
         anim = ValueAnimator.ofFloat(0f, total);
         anim.setStartDelay(delay);
@@ -165,7 +166,22 @@ final class Helper extends View {
                 broom(c, 56, 48);
                 line(c, 0xFF4A5D75, 8f, 40, 60, 54, 68, 68, 62);
                 break;
-            case Look.SPRING:                                                  // bee with a flower
+            case Look.SPRING:                                                  // bee with a flower; after dark, a firefly
+                if (night) {
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(0xFF000000);
+                    p.setShader(new android.graphics.RadialGradient(26, 68, 26, new int[]{0xFFFFF3A0, 0x99E9F56A, 0x00E9F56A}, null, android.graphics.Shader.TileMode.CLAMP));
+                    c.drawCircle(26, 68, 26, p);
+                    p.setShader(null);
+                    oval(c, 0x99DDE8EE, 30, 26, 56, 60);
+                    oval(c, 0xFF5A4636, 30, 52, 76, 80);
+                    oval(c, 0xFFF6F08A, 18, 56, 42, 80);
+                    oval(c, 0xFF7A4B3A, 62, 50, 86, 76);
+                    oval(c, 0xFFFFFFFF, 71, 55, 81, 65);
+                    eye(c, 77, 60, 2.6f);
+                    line(c, 0xFF7A4B3A, 2f, 74, 51, 78, 41, 85, 41);
+                    break;
+                }
                 oval(c, 0xB8E8F4FA, 22, 22, 50, 58);
                 oval(c, 0xB8E8F4FA, 38, 16, 64, 56);
                 Path body = new Path();
@@ -193,10 +209,15 @@ final class Helper extends View {
                 oval(c, 0xFFE3BC90, 16, 22, 32, 40);
                 oval(c, 0xFF7A5230, 22, 10, 68, 54);
                 oval(c, 0xFFE3BC90, 34, 20, 68, 52);
-                p.setColor(0xFF1B1D22);
-                c.drawRoundRect(new RectF(38, 26, 51, 36), 4, 4, p);
-                c.drawRoundRect(new RectF(54, 26, 67, 36), 4, 4, p);
-                line(c, 0xFF1B1D22, 2f, 26, 28, 66, 29);
+                if (night) {                                                   // no need for them after dark
+                    eye(c, 46, 32, 3.4f);
+                    eye(c, 60, 32, 3.4f);
+                } else {
+                    p.setColor(0xFF1B1D22);
+                    c.drawRoundRect(new RectF(38, 26, 51, 36), 4, 4, p);
+                    c.drawRoundRect(new RectF(54, 26, 67, 36), 4, 4, p);
+                    line(c, 0xFF1B1D22, 2f, 26, 28, 66, 29);
+                }
                 line(c, 0xFF6B3F26, 2f, 46, 43, 54, 48, 62, 42);
                 line(c, 0xFF7A5230, 7f, 54, 60, 72, 66, 84, 84);
                 line(c, 0xFF7A5230, 7f, 40, 60, 58, 78, 80, 86);

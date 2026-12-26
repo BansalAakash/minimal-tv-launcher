@@ -9,21 +9,21 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.view.View;
-import android.view.animation.LinearInterpolator;
+import android.view.animation.AnimationUtils;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import java.util.Random;
 
 /**
- * What is in the air for a while when you come home: snow, petals, rain, leaves, or golden specks in the heat. It fades
- * in, lasts a bit and stops, so an idle screen costs nothing. A handful of tiny pictures (two shared bitmaps) that only
- * ever move; nothing is redrawn, at about 30 steps a second.
+ * What is in the air while the home screen is showing: snow, petals, rain, leaves, or golden specks in the heat. A
+ * handful of tiny pictures (two shared bitmaps) that only ever move; nothing is redrawn, at about 30 steps a second.
+ * It stops as soon as another app opens.
  */
 final class Falling extends FrameLayout {
     static final int[] LEAVES = {0xFFD9772F, 0xFFC2502E, 0xFFE3AC3F, 0xFF9A5B2E, 0xFFB98A2F};
     private static final int COUNT = 30;
-    private static final float SECONDS = 22f, FADE = 2.5f;
+    private static final float FADE = 2.5f;           // seconds to fade in
 
     private static final class Bit extends ImageView {
         float x, y, speed, sway, phase, alpha, spin, tumble;
@@ -35,6 +35,7 @@ final class Falling extends FrameLayout {
     private final float dp;
     private int look = -1;
     private ValueAnimator anim;
+    private long since;
     private final Beat beat = new Beat();
 
     Falling(Context c) {
@@ -149,19 +150,19 @@ final class Falling extends FrameLayout {
     }
 
     void start(int newLook) {
+        if (anim != null && look == newLook) return;                           // already falling
         stop();
         prepare(newLook);
         setVisibility(View.VISIBLE);
         beat.reset();
-        step(0f);
-        anim = ValueAnimator.ofFloat(0f, SECONDS);
-        anim.setDuration((long) (SECONDS * 1000));
-        anim.setInterpolator(new LinearInterpolator());
+        since = AnimationUtils.currentAnimationTimeMillis();
+        step(0);
+        anim = ValueAnimator.ofFloat(0f, 1f);                                  // only a heartbeat; the clock gives the time
+        anim.setDuration(1000);
+        anim.setRepeatCount(ValueAnimator.INFINITE);
         anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             public void onAnimationUpdate(ValueAnimator a) {
-                float t = (Float) a.getAnimatedValue();
-                if (t >= SECONDS) { setVisibility(View.GONE); return; }
-                if (!beat.skip()) step(t);
+                if (!beat.skip()) step((AnimationUtils.currentAnimationTimeMillis() - since) / 1000.0);
             }
         });
         anim.start();
@@ -172,15 +173,15 @@ final class Falling extends FrameLayout {
         setVisibility(View.GONE);
     }
 
-    private void step(float t) {
+    /** t in seconds, as a double: it may be left on for hours, and a float would start to stutter. */
+    private void step(double t) {
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        float w = dm.widthPixels, span = dm.heightPixels + 40 * dp;
-        float fade = Math.max(0f, Math.min(1f, Math.min(t, SECONDS - t) / FADE));
+        float w = dm.widthPixels, span = dm.heightPixels + 40 * dp, fade = (float) Math.min(1, t / FADE);
         for (Bit f : bits) {
-            float y = (f.y * span + f.speed * t) % span;
-            f.setTranslationX(f.x * w + f.sway * (float) Math.sin(t * 0.8f + f.phase));
+            float y = (float) ((f.y * span + f.speed * t) % span);
+            f.setTranslationX(f.x * w + f.sway * (float) Math.sin(t * 0.8 + f.phase));
             f.setTranslationY((y < 0 ? y + span : y) - 20 * dp);
-            if (f.spin != 0f) f.setRotation(f.spin * t);
+            if (f.spin != 0f) f.setRotation((float) (f.spin * t % 360));
             if (f.tumble != 0f) f.setScaleY(0.35f + 0.65f * Math.abs((float) Math.cos(t * f.tumble + f.phase)));
             f.setAlpha(f.alpha * fade);
         }
