@@ -64,11 +64,11 @@ final class Season {
         return l == Look.WINTER ? SNOW : l == Look.MONSOON ? HAZY : CLEAR;
     }
 
-    /** The day's own greeting, or null. */
-    static String greeting() {
+    /** The day's own greeting, or null; `evening` is from sunset to midnight. */
+    static String greeting(boolean evening) {
         switch (special()) {
             case CHRISTMAS: return "Merry Christmas";
-            case FIREWORKS: return today() % 10000 == 101 ? "Happy New Year" : "Last night of the year";
+            case FIREWORKS: return today() % 10000 == 101 ? "Happy New Year" : evening ? "Last night of the year" : "Last day of the year";
             case KITES: return "Happy Sankranti";
             case TRICOLOUR: return today() % 10000 == 126 ? "Happy Republic Day" : "Happy Independence Day";
             case HEARTS: return "Happy Valentine's Day";

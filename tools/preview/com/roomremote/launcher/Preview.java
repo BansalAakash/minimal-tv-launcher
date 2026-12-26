@@ -41,7 +41,7 @@ public final class Preview {
         Decor de = new Decor(c), di = new Decor(c);
         boolean diwali = Season.special() == Season.DIWALI;
         de.set(look, diwali ? 0 : look == Look.WINTER ? 0 : 4, dim); de.at(W - 46 * d - 77 * d, H - 112 * d, 77 * d, 100 * d);
-        di.set(Decor.DIYAS, diwali && night ? 1 : 0, dim); di.at(140 * d, H - 60 * d, W - 180 * d, 60 * d);
+        di.set(Decor.DIYAS, diwali && night && !Season.raining() ? 1 : 0, dim); di.at(140 * d, H - 60 * d, W - 180 * d, 60 * d);
         LampView l = new LampView(c); l.setOn(!dim); l.at(28, H - 16 - 380, 184, 380);
         List<TileTop> tops = new ArrayList<>(), jobs = new ArrayList<>();
         Helper h = new Helper(c); h.at(0, 0, 84, 84);
@@ -69,7 +69,7 @@ public final class Preview {
             g.setColor(new Color(Look.of(look, dim, Look.FACE), true)); g.fillRoundRect(x, 60, 92, 92, 48, 48);
             TileTop t = new TileTop(c, 24, 12, i + 1, true); t.at(x, 48, 92, 40); t.set(look, dim); t.show(0, 1); t.render(g);
         }
-        g.setColor(dim ? new Color(0xFAF9F5) : new Color(0x141413)); g.setFont(new Font("Serif", 0, 72)); g.drawString(Season.greeting() != null ? Season.greeting() : "Good " + (night ? "evening" : "morning"), 96, 128);
+        g.setColor(dim ? new Color(0xFAF9F5) : new Color(0x141413)); g.setFont(new Font("Serif", 0, 72)); g.drawString(Season.greeting(night) != null ? Season.greeting(night) : "Good " + (night ? "evening" : "morning"), 96, 128);
         g.setColor(new Color(Look.of(look, dim, Look.MUTED), true)); g.setFont(new Font("Monospaced", 0, 27)); g.drawString("" + day, 96, 190);
         h.render(g);
         BufferedImage s = new BufferedImage(960, 540, 1);

@@ -62,8 +62,11 @@ public class HomeWatcher extends AccessibilityService {
             @Override public void onInputRemoved(String id) { change(id, TvInputManager.INPUT_STATE_DISCONNECTED); }
         };
         tim.registerCallback(callback, new Handler(Looper.getMainLooper()));
+        // When the TV starts, Android shows the stock home before we are connected, so we never hear it open.
+        if (android.os.SystemClock.elapsedRealtime() < JUST_STARTED) { note("the TV just started, opening Room Home"); home(); }
     }
 
+    private static final long JUST_STARTED = 3 * 60 * 1000;
     private int lastPort = -1;
     private long lastWake;
 
@@ -112,8 +115,12 @@ public class HomeWatcher extends AccessibilityService {
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence pkg = e.getPackageName();
         CharSequence cls = e.getClassName();
-        if (pkg != null && !"com.android.systemui".contentEquals(pkg) && !pkg.toString().equals(lastPkg)) { lastPkg = pkg.toString(); note("foreground " + lastPkg); }
-        if (pkg != null && STOCK_PKG.contentEquals(pkg) && cls != null && cls.toString().endsWith("HomeActivity")) {
+        boolean nothingYet = lastPkg.isEmpty();
+        if (pkg != null && !"com.android.systemui".contentEquals(pkg) && !pkg.toString().equals(lastPkg)) { lastPkg = pkg.toString(); note("foreground " + lastPkg + " " + cls); }
+        // Home pressed while the stock home was already up names a view, not HomeActivity; that only counts as the first
+        // thing we hear, because the stock app also draws panels over other apps.
+        boolean stockHome = cls != null && cls.toString().endsWith("HomeActivity") || nothingYet && (cls == null || !cls.toString().endsWith("Activity"));
+        if (pkg != null && STOCK_PKG.contentEquals(pkg) && stockHome) {
             home();
         }
     }

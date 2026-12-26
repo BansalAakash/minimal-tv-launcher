@@ -627,6 +627,7 @@ public class MainActivity extends Activity {
         boolean running = lamp.getWidth() > 0;
         nightShown = night;
         if (first != null) decorate();
+        if (greeting != null && Season.special() != Season.NONE) pickGreeting();   // some change at sunset
         ground.set(look, dim, night);
         backdrop.setLampLit(night);
         lamp.setVisibility(night ? View.VISIBLE : View.GONE);
@@ -749,7 +750,9 @@ public class MainActivity extends Activity {
         else if (dow == java.util.Calendar.MONDAY) { pool.add("Happy Monday"); }
         else if (dow == java.util.Calendar.WEDNESDAY) { pool.add("Midweek"); }
         Collections.addAll(pool, SEASONAL[look]);
-        if (Season.greeting() != null) { pool.clear(); pool.add(Season.greeting()); }   // special days have their own
+        java.util.Calendar c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kolkata"));
+        String own = Season.greeting(nightNow() && nowIst(c) >= 720);
+        if (own != null) { pool.clear(); pool.add(own); }                      // special days have their own
         String pick;
         int tries = 0;
         do { pick = pool.get(new java.util.Random().nextInt(pool.size())); } while (pick.equals(greetingText) && pool.size() > 1 && ++tries < 8);

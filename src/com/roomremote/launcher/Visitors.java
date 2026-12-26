@@ -155,7 +155,11 @@ final class Visitors extends FrameLayout {
                 break;
             }
             case FIREWORKS: case HOLI: {
-                float[] px = {0.91f, 0.10f, 0.50f, 0.90f, 0.33f}, py = {0.40f, 0.40f, 0.21f, 0.72f, 0.85f};
+                float[] px = {0.91f, 0.10f, 0.50f, 0.90f, 0.33f}, py = {0.40f, 0.40f, 0.21f, 0.72f, 0.85f};   // powder is thrown from the ground
+                if (kind == FIREWORKS) {                                       // these stay up in the sky
+                    px = new float[]{0.91f, 0.09f, 0.53f, 0.91f, 0.67f};
+                    py = new float[]{0.30f, 0.38f, 0.18f, 0.57f, 0.18f};
+                }
                 for (int i = 0; i < pics.length; i++) {
                     float u = t * 2.1f - i * 0.17f;                            // each goes off twice, one after another
                     u = u < 0f || u > 1.95f ? 0f : u % 1f;
