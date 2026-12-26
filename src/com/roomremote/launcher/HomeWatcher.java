@@ -28,6 +28,12 @@ public class HomeWatcher extends AccessibilityService {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String lastPkg = "";                // which app was last on screen
     private static HomeWatcher self;
+    private Restart restart;                    // restarts the TV every few days while it is asleep
+    private android.content.BroadcastReceiver screen;
+
+    /** Called from the alarm every couple of minutes. */
+    static void tick() { if (self != null && self.restart != null) self.restart.check(); }
+
     static final String PING = "roomhome.ping";   // Heal says this to check that we can hear
     static volatile long heard;                   // when we last heard it
 
@@ -57,13 +63,20 @@ public class HomeWatcher extends AccessibilityService {
         last = tim.getInputState(PS5_CEC);
         lastPort = tim.getInputState(PS5_PORT);
         note("watcher up, PS5 state " + last + ", HDMI 3 port " + lastPort);
+        restart = new Restart(this);
+        screen = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(android.content.Context c, Intent i) { restart.screen(Intent.ACTION_SCREEN_ON.equals(i.getAction())); }
+        };
+        android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_SCREEN_OFF);
+        registerReceiver(screen, f);
         callback = new TvInputManager.TvInputCallback() {
             @Override public void onInputStateChanged(String id, int state) { change(id, state); }
             @Override public void onInputRemoved(String id) { change(id, TvInputManager.INPUT_STATE_DISCONNECTED); }
         };
         tim.registerCallback(callback, new Handler(Looper.getMainLooper()));
         // When the TV starts, Android shows the stock home before we are connected, so we never hear it open.
-        if (android.os.SystemClock.elapsedRealtime() < JUST_STARTED) { note("the TV just started, opening Room Home"); home(); }
+        if (android.os.SystemClock.elapsedRealtime() < JUST_STARTED) { note("the TV just started, opening Room Home"); home(); restart.started(); }
     }
 
     private static final long JUST_STARTED = 3 * 60 * 1000;
@@ -112,6 +125,7 @@ public class HomeWatcher extends AccessibilityService {
             if (e.getClassName() != null && PING.contentEquals(e.getClassName())) heard = android.os.SystemClock.elapsedRealtime();
             return;
         }
+        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_FOCUSED) { if (restart != null) restart.focused(e); return; }
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence pkg = e.getPackageName();
         CharSequence cls = e.getClassName();
@@ -151,6 +165,7 @@ public class HomeWatcher extends AccessibilityService {
     public void onDestroy() {
         logTo(this, "watcher destroyed");
         if (self == this) self = null;
+        if (screen != null) unregisterReceiver(screen);
         if (tim != null && callback != null) tim.unregisterCallback(callback);
         super.onDestroy();
     }

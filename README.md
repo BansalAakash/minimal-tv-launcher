@@ -9,6 +9,7 @@ Built for a Xiaomi Mi TV (MediaTek, 1.8 GB RAM, Android 14) and made to be light
 ## What it does
 
 - **Six app tiles** in a 3 x 2 grid. Add or remove apps with the **+ / -** button; the grid scrolls when you add more.
+- **Restarts itself.** About every 3 days, by day and only while the TV is asleep, it restarts the TV to clear its memory, then puts it back to sleep (Android 13 or newer).
 - **Day and night.** From sunrise to sunset there is a sun on its arc across the sky, lighting the room, and the screen is always light. When it snows or rains, clouds cover it. At sunset the **lamp fades in** and the **moon** (with today's real phase) takes over. At night you can pull the lamp's cord to switch between a warm light mode and a dim mode.
 - **The lamp cord is the theme switch.** Select it with the remote and press OK. A spider rappels down on a silk thread, drops onto the cord, and its weight pulls it.
 - **Five seasons.** Snow, spring flowers, summer heat, monsoon rain and autumn leaves, by the Indian calendar. If it is really raining (or very hot) outside, the room changes to match.
