@@ -11,12 +11,25 @@ Built for a Xiaomi Mi TV (MediaTek, 1.8 GB RAM, Android 14) and made to be light
 - **Six app tiles** in a 3 x 2 grid. Add or remove apps with the **+ / -** button; the grid scrolls when you add more.
 - **Day and night.** From sunrise to sunset there is a sun on its arc across the sky, lighting the room, and the screen is always light. At sunset the **lamp fades in** and the **moon** (with today's real phase) takes over. At night you can pull the lamp's cord to switch between a warm light mode and a dim mode.
 - **The lamp cord is the theme switch.** Select it with the remote and press OK. A spider rappels down on a silk thread, drops onto the cord, and its weight pulls it.
+- **Five seasons.** Snow, spring flowers, summer heat, monsoon rain and autumn leaves, by the Indian calendar. If it is really raining (or very hot) outside, the room changes to match.
+- **Little helpers.** A penguin sweeps the snow off random tiles, a bee brings flowers, a monkey opens awnings, a frog splashes the rainwater away and a squirrel sweeps up the leaves.
+- **Visitors and special days.** A balloon, a paper boat, a UFO or someone else passes by. Diwali, Holi, Sankranti, Christmas, New Year, Valentine's Day and the national days have their own.
 - **Something new every day.** The background colour mood, the faint pattern, and the spider's colour change each day. The greeting is random each time you return.
 - **PS5 friendly.** Wake a PS5 and the TV turns on and jumps straight to it. Put the PS5 in rest mode and you land back on Room Home, without ever being pulled out of Netflix.
 - **Home key always lands here**, even from apps that try to open the stock home screen.
 - **Light on memory.** Roughly 22 to 41 MB, against about 100 MB for the stock Google TV home (two processes) on the same TV.
 
 ## Screenshots
+
+| Winter | Spring | Summer |
+|---|---|---|
+| ![Winter: a penguin sweeping snow off a tile](docs/winter.jpg) | ![Spring: a bee bringing flowers](docs/spring.jpg) | ![Summer: a monkey opening an awning](docs/summer.jpg) |
+
+| Monsoon | Autumn |
+|---|---|
+| ![Monsoon: a frog on a tile and a paper boat](docs/monsoon.jpg) | ![Autumn: a squirrel sweeping up leaves](docs/autumn.jpg) |
+
+The room by hour, in its original colours:
 
 | Morning | Noon | Evening |
 |---|---|---|
@@ -58,6 +71,10 @@ To go back to the stock home screen: `scripts/uninstall.sh`.
 - **Your city's sunrise and sunset:** edit `LAT` and `LON` near the top of the sky code in `src/com/roomremote/launcher/MainActivity.java` (default is Bengaluru).
 - **Your apps:** use the **+ / -** button on the TV, or change the default `APPS` list in `MainActivity.java`.
 - **Your PS5 or console:** the HDMI input ids for the wake feature are constants at the top of `HomeWatcher.java`. See `AGENTS.md` for how to find yours.
+
+## Privacy
+
+The launcher asks [Open-Meteo](https://open-meteo.com) for the weather at most every half hour while it is on screen. It sends only the coordinates of the city set in `MainActivity.java`. Nothing else leaves the TV. Without internet, the seasons follow the calendar.
 
 ## Build from source
 

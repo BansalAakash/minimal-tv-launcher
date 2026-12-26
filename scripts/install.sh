@@ -36,6 +36,18 @@ PKG=com.roomremote.launcher
 SVC="$PKG/$PKG.HomeWatcher"
 A() { adb -s "$TV:5555" "$@"; }
 
+# Every accessibility service that is on, except ours (which may be listed in its long or short form).
+other_services() {
+  local cur s out=""
+  cur="$(A shell settings get secure enabled_accessibility_services | tr -d '\r\n')" || return 1   # never overwrite a list we could not read
+  [ "$cur" != null ] || cur=""
+  local IFS=:
+  for s in $cur; do
+    case "$s" in ""|"$PKG"/*) ;; *) out="${out:+$out:}$s" ;; esac
+  done
+  printf '%s' "$out"
+}
+
 echo "Connecting to $TV ..."
 adb connect "$TV:5555" >/dev/null
 A get-state >/dev/null || { echo "Could not reach the TV. Is ADB debugging on, and did you accept the prompt on the TV screen?"; exit 1; }
@@ -47,7 +59,8 @@ echo "Granting the permission it uses to keep its watcher enabled ..."
 A shell pm grant "$PKG" android.permission.WRITE_SECURE_SETTINGS
 
 echo "Turning on the accessibility watcher (this is what returns you to Room Home when you press Home) ..."
-A shell settings put secure enabled_accessibility_services "$SVC"
+OTHERS="$(other_services)"   # keep any other services the user has on
+A shell settings put secure enabled_accessibility_services "'${OTHERS:+$OTHERS:}$SVC'"
 A shell settings put secure accessibility_enabled 1
 
 echo "Setting HDMI-CEC so a console waking up can turn the TV on and switch to it ..."

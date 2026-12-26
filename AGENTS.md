@@ -29,7 +29,8 @@ What it does, in case you need to do it by hand (all via `adb -s <tv-ip>:5555`):
 adb connect <tv-ip>:5555
 adb -s <tv-ip>:5555 install -r room-home.apk
 adb -s <tv-ip>:5555 shell pm grant com.roomremote.launcher android.permission.WRITE_SECURE_SETTINGS
-adb -s <tv-ip>:5555 shell settings put secure enabled_accessibility_services com.roomremote.launcher/com.roomremote.launcher.HomeWatcher
+adb -s <tv-ip>:5555 shell settings get secure enabled_accessibility_services   # note what is already on
+adb -s <tv-ip>:5555 shell settings put secure enabled_accessibility_services com.roomremote.launcher/com.roomremote.launcher.HomeWatcher   # if others were on, put them first, separated by ":"
 adb -s <tv-ip>:5555 shell settings put secure accessibility_enabled 1
 adb -s <tv-ip>:5555 shell cmd hdmi_control cec_setting set tv_wake_on_one_touch_play 1
 adb -s <tv-ip>:5555 shell cmd hdmi_control cec_setting set routing_control 1
@@ -39,7 +40,7 @@ adb -s <tv-ip>:5555 shell am start -n com.roomremote.launcher/.MainActivity
 
 **Verify:** `adb -s <tv-ip>:5555 shell dumpsys activity activities | grep topResumedActivity` should show `com.roomremote.launcher/.MainActivity`, and `adb -s <tv-ip>:5555 shell dumpsys accessibility | grep -c "roomremote.launcher"` should print `1` or more. Then ask the user to press Home on the remote: they should land on Room Home.
 
-**Undo:** `scripts/uninstall.sh` (or: clear `enabled_accessibility_services`, restore the three CEC settings to `0`, `0`, `standby_now`, and `adb uninstall com.roomremote.launcher`).
+**Undo:** `scripts/uninstall.sh` (or: remove only the `com.roomremote.launcher/...` entry from `enabled_accessibility_services` (keep any others), restore the three CEC settings to `0`, `0`, `standby_now`, and `adb uninstall com.roomremote.launcher`).
 
 ## Build
 
@@ -58,8 +59,10 @@ If the SDK is somewhere else, edit the `SDK=` line at the top of `build.sh`.
 | City for sunrise/sunset | `LAT`, `LON` in `src/com/roomremote/launcher/MainActivity.java` | Optional, ask once at the end: "Which city are you in?" The default is Bengaluru (12.97, 77.59), close enough for most of India. Times use India time (Asia/Kolkata). |
 | Default apps | `APPS` in `MainActivity.java` | Package names. The user can also use the + / - button on the TV. PlayStation uses the token `PS`. |
 | Greetings | `GREETINGS` in `MainActivity.java` | No names: more than one person uses the TV. |
-| Console wake (HDMI input ids) | `PS5_PORT`, `PS5_CEC` in `HomeWatcher.java` | See below. |
-| Daily look | `Mood.java` | Palette, patterns and spider colours rotate by day number. |
+| Console wake (HDMI input ids) | `PS5_PORT`, `PS5_CEC` in `HomeWatcher.java` | The only place they are set; the console screen uses the same port. See below. |
+| Daily look | `Mood.java` | Patterns and spider colours rotate by day number. |
+| Seasons and special days | `Season.java` | Season dates, festivals and their greetings. Diwali and Holi move every year: add new years to `DIWALI_DAYS` and `HOLI_DAYS` (check the date first; a missing year just has no decoration). |
+| Season colours | `Look.java` | One row per season, for the light and the dim theme. |
 
 After any edit: `./build.sh` then `scripts/install.sh <tv-ip> room-home.apk` (reinstall keeps settings).
 
@@ -76,14 +79,16 @@ Look for ids like `com.<vendor>.tis/.HdmiInputService/HW4` (a physical port) and
 ## How it works (so you can change it safely)
 
 - `MainActivity.java`: the screen: tiles, clock and greeting, lamp, cord, sun/moon, daily mood, app editor, the spider animation (`pullCord`).
-- `HomeWatcher.java`: an accessibility service that (1) sends the user back to Room Home when something opens the stock home screen, and (2) watches HDMI input state to open the console's screen when it wakes, and return home when it sleeps. `Heal.java`, `HealReceiver.java` and `BootReceiver.java` keep that service enabled and actually connected: at boot, at app start, and from an alarm every ~2 minutes even when the launcher is not on screen. (Android can mark an accessibility service "crashed": still listed as enabled but not connected. `Heal.bound()` checks the real connection, and `Heal.ensure()` switches the service off and on to reconnect it.)
+- `HomeWatcher.java`: an accessibility service that (1) sends the user back to Room Home when something opens the stock home screen, and (2) watches HDMI input state to open the console's screen when it wakes, and return home when it sleeps. `Heal.java`, `HealReceiver.java` and `BootReceiver.java` keep that service enabled and actually connected: at boot, at app start, and from an alarm every ~2 minutes even when the launcher is not on screen. (Android can mark an accessibility service "crashed": still listed as enabled but not connected. `Heal.bound()` checks the real connection, sends the service a test event to see that it really hears, and `Heal.ensure()` switches it off, waits a moment, and on again. Without the wait Android misses the "off" and leaves it connected but deaf.)
 - `PsActivity.java`: shows the console's HDMI input full screen (a `TvView`).
 - `Solar.java`, `SunView.java`, `SunLight.java`, `MoonView.java`: the sky. `Backdrop.java`, `DotGrid.java`, `Mood.java`: background. `LampView.java`, `CordView.java`, `SpiderView.java`, `SilkView.java`: the lamp scene.
+- `Season.java` decides the look (winter, spring, summer, monsoon, autumn) from the date, and `Weather.java` overrides it: rain outside means monsoon, 34 degrees or more means summer (not in winter). The weather comes from open-meteo.com, no key.
+- The season's parts: `TileTop.java` (what lies on the cards), `Ground.java` (the floor), `Falling.java` (what is in the air, 22 seconds after you come home), `Decor.java` (flower pot, water pot, umbrella, leaf pile, Diwali lamps), `Helper.java` (the animal that clears or decorates random cards), `Visitors.java` (someone passing by: always on the first visit of the day, then one time in three). `MainActivity.comeAlive()` starts them and `settle()` stops them; an idle screen animates nothing.
 - Day/night rule: between sunrise and sunset there is no lamp, no cord and no dim mode (always light). At night the lamp is shown and the cord toggles light/dim (saved in preference `dim`).
 
 ### Rules that keep it fast on a weak TV (follow them when changing visuals)
 
-The target TV has 1.8 GB RAM and is slow to draw. Draw static things once into a hardware-layer view and move them with `setTranslationX/Y`, `setRotation` or alpha (GPU only). Do not call `invalidate()` on a large view every frame. Avoid long full-screen animations. The theme toggle, focus changes and grid scrolling are intentionally instant.
+The target TV has 1.8 GB RAM and is slow to draw. Draw static things once into a hardware-layer view and move them with `setTranslationX/Y`, `setRotation` or alpha (GPU only). Do not call `invalidate()` on a large view every frame. Avoid long full-screen animations. Everything that moves goes through `Beat.java` (30 steps a second, all on the same frames), and everything static behind the scene sits in one flattened layer; together these took a frame from about 70 ms to 15 ms on the target TV. The theme toggle, focus changes and grid scrolling are intentionally instant.
 
 ## Test the sky at any hour
 
@@ -93,6 +98,23 @@ adb -s <tv-ip>:5555 shell am start -n com.roomremote.launcher/.MainActivity --ei
 ```
 
 `sun` is minutes after midnight, India time. **Always reset it with `-1` when you are done**, or the TV keeps showing that hour.
+
+## Test the seasons
+
+On a computer, without a TV (needs only the JDK and Android SDK). It runs the real drawing code with stand-ins for Android's classes in `tools/preview/shim`; the card layout is approximate:
+
+```bash
+tools/preview/preview.sh out.png 20270720 1 day light 15 6200   # date, sky, night|day, dim|light, visitor, milliseconds
+```
+
+On the TV, with the same numbers:
+
+```bash
+adb -s <tv-ip>:5555 shell am start -n com.roomremote.launcher/.MainActivity --ei day 20270720 --ei sky 1 --ei visitor 15
+adb -s <tv-ip>:5555 shell am start -n com.roomremote.launcher/.MainActivity --ei day 0 --ei sky 0 --ei sun -1   # back to normal
+```
+
+`sky`: 1 rain, 2 hot, 3 calm, 0 the real weather. `visitor`: the numbers at the top of `Visitors.java`. All test switches also undo themselves after ten minutes. This opens the launcher over whatever is playing, so ask before doing it.
 
 ## Optional speed-ups for a slow TV (suggest, do not force)
 

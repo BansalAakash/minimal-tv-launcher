@@ -5,4 +5,5 @@
 - **YouTube, Netflix and PlayStation logos** are drawn from the [Simple Icons](https://simpleicons.org) paths (CC0). The
   logos themselves are trademarks of their owners and are used only to label the apps.
 - **Sunrise and sunset** use the standard "Almanac for Computers" algorithm.
-- Everything else (the lamp, the sky, the layout, the code) is original.
+- **Weather** comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+- Everything else (the seasons, the helpers and visitors, the lamp, the sky, the layout, the code) is original.

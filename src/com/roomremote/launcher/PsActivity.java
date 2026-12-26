@@ -18,7 +18,7 @@ import android.widget.FrameLayout;
  * to the launcher within seconds, with no permission prompt and without reading logs.
  */
 public class PsActivity extends Activity {
-    static final String INPUT = "com.mediatek.tis/.HdmiInputService/HW4";   // HDMI 3
+    private static final String INPUT = HomeWatcher.PS5_PORT;   // set the port there, once
     static volatile boolean active;
 
     private TvView tv;

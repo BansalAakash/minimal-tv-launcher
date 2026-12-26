@@ -44,8 +44,6 @@ import java.util.Map;
  * the focus, so it costs the TV almost nothing.
  */
 public class MainActivity extends Activity {
-    // HDMI 3, where the PS5 is plugged in.
-    private static final String PS5_INPUT = "com.mediatek.tis/.HdmiInputService/HW4";
     private static final String PS = "@ps5";   // token for the PlayStation card in the saved list
     private static final String[] APPS = {   // default list, in order: row 1 YouTube, Netflix, SonyLIV; row 2 PlayStation, Prime, JioHotstar
         "com.google.android.youtube.tv",
@@ -83,11 +81,23 @@ public class MainActivity extends Activity {
     private final List<Runnable> editPaint = new ArrayList<>();
     private String savedAtOpen;
 
-    private int cardFace()  { return dim ? 0xE6262624 : 0xF2C6B38F; }
-    private int cardLit()   { return dim ? 0xF02F2E2B : 0xFFD4C4A0; }
-    private int border()    { return dim ? 0xFF3D3D3A : 0xFF84714F; }
+    // The room follows the season and the weather outside: colours, what lies on the cards and the floor, what is in the air.
+    private int look;
+    private Falling falling;
+    private Helper helper;
+    private Ground ground;
+    private Decor decor, diyas;
+    private Visitors visitors;
+    private boolean resumed;
+    private int daySeen;     // the day the decorations were last set for
+    private final List<TileTop> caps = new ArrayList<>();
+    private int fixedCaps;   // caps[0..fixedCaps) sit on the corner buttons and survive a grid rebuild
+
+    private int cardFace()  { return Look.of(look, dim, Look.FACE); }
+    private int cardLit()   { return Look.of(look, dim, Look.LIT); }
+    private int border()    { return Look.of(look, dim, Look.BORDER); }
     private int textColor() { return dim ? 0xFFFAF9F5 : 0xFF141413; }
-    private int muted()     { return dim ? 0xFFB0AEA5 : 0xFF4F4630; }
+    private int muted()     { return Look.of(look, dim, Look.MUTED); }
 
     private Backdrop backdrop;
     private LampView lamp;
@@ -116,20 +126,26 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         dim = wantDim();
+        look = Season.look();
         Heal.schedule(this);
         root = new FrameLayout(this);
         root.setClipChildren(false);
         backdrop = new Backdrop(this);
         backdrop.setDim(dim);
-        root.addView(backdrop, new FrameLayout.LayoutParams(
+        // Everything behind the scene is flattened into one GPU texture, so a moving flake costs one picture, not six.
+        FrameLayout behind = new FrameLayout(this);
+        behind.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        root.addView(behind, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        behind.addView(backdrop, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // A soft darkening so the clock and glows read against any frame of the video.
         dots = new DotGrid(this, dp(22), dp(1) * 0.7f, dim ? 0x16FAF9F5 : 0x1A141413);
-        root.addView(dots, new FrameLayout.LayoutParams(
+        behind.addView(dots, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         shade = new View(this);
-        root.addView(shade, new FrameLayout.LayoutParams(
+        behind.addView(shade, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // The sun crosses the sky behind everything, on Indian time.
@@ -139,15 +155,37 @@ public class MainActivity extends Activity {
         sunLight.setPivotY(dp(180));
         sunLight.setScaleX(6f);
         sunLight.setScaleY(6f);
-        root.addView(sunLight, new FrameLayout.LayoutParams(dp(360), dp(360), Gravity.TOP | Gravity.START));
+        behind.addView(sunLight, new FrameLayout.LayoutParams(dp(360), dp(360), Gravity.TOP | Gravity.START));
         sun = new SunView(this);
         sun.setVisibility(View.GONE);
         FrameLayout.LayoutParams sunLp = new FrameLayout.LayoutParams(dp(300), dp(300));
         sunLp.gravity = Gravity.TOP | Gravity.START;
-        root.addView(sun, sunLp);
+        behind.addView(sun, sunLp);
         moon = new MoonView(this);
         moon.setVisibility(View.GONE);
-        root.addView(moon, new FrameLayout.LayoutParams(dp(300), dp(300), Gravity.TOP | Gravity.START));
+        behind.addView(moon, new FrameLayout.LayoutParams(dp(300), dp(300), Gravity.TOP | Gravity.START));
+
+        // Snow, petals, rain or leaves in front of the sky, then the ground the lamp stands on.
+        falling = new Falling(this);
+        root.addView(falling, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ground = new Ground(this, dp(60));
+        root.addView(ground, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58), Gravity.BOTTOM));
+
+        // What stands around today: a flower pot, an umbrella and so on, Diwali lamps on the floor, and a visitor passing behind the cards.
+        visitors = new Visitors(this);
+        root.addView(visitors, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        decor = new Decor(this);
+        FrameLayout.LayoutParams smp = new FrameLayout.LayoutParams(dp(77), dp(100), Gravity.BOTTOM | Gravity.END);
+        smp.rightMargin = dp(46);
+        smp.bottomMargin = dp(12);
+        root.addView(decor, smp);
+        diyas = new Decor(this);
+        FrameLayout.LayoutParams dyp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60), Gravity.BOTTOM);
+        dyp.leftMargin = dp(140);
+        dyp.rightMargin = dp(40);
+        root.addView(diyas, dyp);
 
         lamp = new LampView(this);
         lamp.setOn(!dim);
@@ -218,7 +256,10 @@ public class MainActivity extends Activity {
 
         addClock(root);
         addCorner(root);
+        helper = new Helper(this);                      // walks along the tops of the cards
+        root.addView(helper, new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP | Gravity.START));
         fixedFaces = faces.size();
+        fixedCaps = caps.size();
         setContentView(root);
         rebuild();
     }
@@ -253,6 +294,7 @@ public class MainActivity extends Activity {
         glow.clear();
         appIcons.clear();
         trimFaces();
+        while (caps.size() > fixedCaps) caps.remove(caps.size() - 1);
         PackageManager pm = getPackageManager();
         List<View> cells = new ArrayList<>();
         for (final String pkg : loadApps()) {
@@ -468,13 +510,83 @@ public class MainActivity extends Activity {
         for (IconView v : appIcons) v.setLift(dim);
         for (int i = 0; i < faces.size(); i++) paintFace(faces.get(i), faceHosts.get(i).isFocused());
         backdrop.setDim(dim);
+        for (TileTop s : caps) s.set(look, dim);
+        decorate();
         updateSky();
+        ground.set(look, dim, nightShown);
         lamp.setOn(!dim);
         editIcon.setTint(dim ? textColor() : ACCENT);
         cord.setLampOn(!dim);
         person.setLampOn(!dim);
         for (Runnable r : editPaint) r.run();
         if (editor != null) editor.setBackgroundColor(scrim());
+    }
+
+    /** Whatever the season leaves on the top edge of a card or button. */
+    private TileTop tileTop(int cornerDp, int edgeDp, boolean small) {
+        TileTop s = new TileTop(this, dp(cornerDp), dp(edgeDp), caps.size() + 1, small);
+        s.set(look, dim);
+        caps.add(s);
+        return s;
+    }
+
+    private void decorate() {
+        int stage = look == Look.WINTER ? 0 : 1;
+        if (look == Look.SPRING) stage = Math.max(1, Math.min(4, 1 + (Season.today() % 10000 >= 301 ? 13 + Season.today() % 100 : Season.today() % 100 - 16) / 6));
+        decor.set(look, Season.special() == Season.DIWALI ? 0 : stage, dim);
+        diyas.set(Decor.DIYAS, Season.special() == Season.DIWALI ? 1 : 0, dim);
+    }
+
+    private int testVisitor;   // set by `am start --ei visitor N`: play that one next
+
+    /** You are home: the season's weather, a helper on the cards, and now and then someone passing by. */
+    private void comeAlive() {
+        final java.util.Random r = new java.util.Random();
+        List<TileTop> jobs = new ArrayList<>();
+        for (TileTop t : caps) {
+            boolean full = t.small || !Helper.brings(look) || r.nextInt(3) == 0;   // spring and summer start with only a few done
+            t.show(0f, full ? 1f : 0f);
+            if (!t.small && full != Helper.brings(look)) jobs.add(t);
+        }
+        if (look != Look.MONSOON || Season.raining()) falling.start(look); else falling.stop();
+
+        android.content.SharedPreferences sp = getSharedPreferences("room", MODE_PRIVATE);
+        boolean again = sp.getInt("visited", 0) == Season.today();
+        sp.edit().putInt("visited", Season.today()).apply();
+        Collections.shuffle(jobs, r);
+        jobs = new ArrayList<>(jobs.subList(0, Math.min(jobs.size(), 1 + r.nextInt(3))));
+        if (testVisitor > 0 || !again || r.nextInt(3) > 0) helper.start(look, jobs, 3500); else helper.stop();
+        if (testVisitor > 0) visitors.play(testVisitor);
+        else if (!again || r.nextInt(3) == 0) visitors.play(Visitors.pick(nightNow(), again));
+        testVisitor = 0;
+    }
+
+    /** The test switches undo themselves after ten minutes, so a forgotten one never sticks. */
+    private final Runnable endTest = new Runnable() {
+        public void run() {
+            if (sunTest < 0 && Season.test == 0 && Weather.test == 0) return;
+            sunTest = -1;
+            Season.test = Weather.test = 0;
+            tick();
+        }
+    };
+
+    private void settle() {
+        falling.stop();
+        helper.stop();
+        visitors.stop();
+    }
+
+    /** Follow the calendar and the weather (or the test switches). */
+    private void checkSeason() {
+        boolean newDay = Season.today() != daySeen, newLook = Season.look() != look;
+        if (!newDay && !newLook) return;
+        daySeen = Season.today();
+        look = Season.look();
+        if (newLook) backdrop.refresh();
+        applyTheme();
+        pickGreeting();
+        if (newLook && resumed && editor == null) comeAlive();
     }
 
     private void paintFace(GradientDrawable g, boolean lit) {
@@ -505,6 +617,7 @@ public class MainActivity extends Activity {
         if (night == nightShown) return;
         boolean running = lamp.getWidth() > 0;
         nightShown = night;
+        ground.set(look, dim, night);
         backdrop.setLampLit(night);
         lamp.setVisibility(night ? View.VISIBLE : View.GONE);
         cord.setVisibility(night && editor == null ? View.VISIBLE : View.GONE);
@@ -547,7 +660,8 @@ public class MainActivity extends Activity {
             int col = 0xFF000000 | ((int) (((low >> 16 & 255) * (1 - k)) + ((noon >> 16 & 255) * k)) << 16)
                     | ((int) (((low >> 8 & 255) * (1 - k)) + ((noon >> 8 & 255) * k)) << 8)
                     | (int) (((low & 255) * (1 - k)) + ((noon & 255) * k));
-            sun.setSun(col, edge * (dim ? 0.55f : 0.9f));
+            boolean wet = Season.raining();                                    // behind the clouds
+            sun.setSun(col, edge * (dim ? 0.55f : 0.9f) * (wet ? 0.3f : 1f));
             sun.setTranslationX(dm.widthPixels * (0.10f + 0.80f * fc) - dp(150));
             sun.setTranslationY(horizon - high * (horizon - apex) - dp(150));
             sun.setVisibility(edge > 0.02f ? View.VISIBLE : View.GONE);
@@ -556,7 +670,7 @@ public class MainActivity extends Activity {
             int colL = 0xFF000000 | ((int) (((lowL >> 16 & 255) * (1 - k)) + ((noonL >> 16 & 255) * k)) << 16)
                     | ((int) (((lowL >> 8 & 255) * (1 - k)) + ((noonL >> 8 & 255) * k)) << 8)
                     | (int) (((lowL & 255) * (1 - k)) + ((noonL & 255) * k));
-            sunLight.setLight(colL, edge * (0.55f + 0.45f * high));
+            sunLight.setLight(colL, edge * (0.55f + 0.45f * high) * (wet ? 0.35f : 1f));
             sunLight.setTranslationX(dm.widthPixels * (0.10f + 0.80f * fc) - dp(180));
             sunLight.setTranslationY(horizon - high * (horizon - apex) - dp(180));
             sunLight.setVisibility(edge > 0.02f && !dim ? View.VISIBLE : View.GONE);
@@ -589,6 +703,14 @@ public class MainActivity extends Activity {
         {"Good evening", "Evening", "Time to unwind", "Welcome home", "Movie night?", "Settle in"},
     };
 
+    private static final String[][] SEASONAL = {   // in the order of the seasons in Look
+        {"Blanket weather", "Snow day", "Cosy season"},
+        {"Spring is here", "In full bloom"},
+        {"Stay cool", "Mango season", "AC on?"},
+        {"Chai weather", "Pakoda weather", "Rainy day movie?"},
+        {"Crisp out there", "Leaves are falling"},
+    };
+
     private int hourNow() {
         return sunTest >= 0 ? sunTest / 60 : java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
     }
@@ -608,6 +730,8 @@ public class MainActivity extends Activity {
         else if (dow == java.util.Calendar.SUNDAY) { pool.add("Lazy Sunday"); pool.add("Happy Sunday"); }
         else if (dow == java.util.Calendar.MONDAY) { pool.add("Happy Monday"); }
         else if (dow == java.util.Calendar.WEDNESDAY) { pool.add("Midweek"); }
+        Collections.addAll(pool, SEASONAL[look]);
+        if (Season.greeting() != null) { pool.clear(); pool.add(Season.greeting()); }   // special days have their own
         String pick;
         int tries = 0;
         do { pick = pool.get(new java.util.Random().nextInt(pool.size())); } while (pick.equals(greetingText) && pool.size() > 1 && ++tries < 8);
@@ -616,7 +740,9 @@ public class MainActivity extends Activity {
     }
 
     private void tick() {
+        Weather.refresh(LAT, LON, new Runnable() { public void run() { if (first != null) checkSeason(); } });
         updateSky();
+        if (first != null) checkSeason();
         if (wantDim() != dim) { dim = wantDim(); if (first != null) applyTheme(); }
         java.util.Calendar c = java.util.Calendar.getInstance();
         if (greetingText.length() == 0 || periodNow() != greetingPeriod) pickGreeting();   // otherwise it stays until you come back
@@ -667,6 +793,10 @@ public class MainActivity extends Activity {
         ImageView iv = new ImageView(this);
         iv.setImageDrawable(icon);
         b.addView(iv, new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
+        b.setClipChildren(false);
+        FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(20), Gravity.TOP);
+        sl.topMargin = -dp(6);
+        b.addView(tileTop(12, 6, true), sl);
         b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             public void onFocusChange(View v, boolean has) {
                 paintFace(shape, has);
@@ -704,6 +834,9 @@ public class MainActivity extends Activity {
             c.addView(art, new FrameLayout.LayoutParams(dp(CARD_W - 4), dp(CARD_H - 4), Gravity.CENTER));
         }
         c.addView(icon, new FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER));
+        FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(dp(CARD_W), dp(34), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        sl.topMargin = dp(14) - dp(10);        // the card's top edge runs 10 dp down in it
+        c.addView(tileTop(18, 10, false), sl);
         glow.add(c, harmonize(color));
 
         c.setOnFocusChangeListener(new View.OnFocusChangeListener() {
@@ -786,7 +919,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private int scrim() { return dim ? 0xF2141413 : 0xF2A89570; }
+    private int scrim() { return Look.of(look, dim, Look.SCRIM); }
 
     private static final class Entry {
         String key, label; Drawable icon;
@@ -866,6 +999,7 @@ public class MainActivity extends Activity {
         savedAtOpen = join(chosen);
         editPaint.clear();
 
+        settle();
         editor = new FrameLayout(this);
         editor.setBackgroundColor(scrim());
         editor.setClickable(true);
@@ -1049,17 +1183,21 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         Heal.ensure(this);
         if (greeting != null) pickGreeting();          // a fresh greeting each time you come back
         if (first != null && editor == null) first.requestFocus();
         clock.removeCallbacks(trim);
         clock.postDelayed(trim, 2500);
+        if (editor == null) comeAlive();
     }
 
     @Override
     protected void onPause() {
         clock.removeCallbacks(trim);
         if (walkAnim != null) walkAnim.cancel();
+        resumed = false;
+        settle();
         super.onPause();
     }
 
@@ -1067,6 +1205,11 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent.hasExtra("sun")) { sunTest = intent.getIntExtra("sun", -1); updateSky(); tick(); }
+        if (intent.hasExtra("day")) { Season.test = intent.getIntExtra("day", 0); tick(); }
+        if (intent.hasExtra("visitor") && editor == null) testVisitor = intent.getIntExtra("visitor", 0);
+        if (intent.hasExtra("sky")) { Weather.test = intent.getIntExtra("sky", 0); tick(); }
+        clock.removeCallbacks(endTest);
+        clock.postDelayed(endTest, 10 * 60000L);
         if (editor != null) closeEditor();
         else if (first != null) first.requestFocus();
     }

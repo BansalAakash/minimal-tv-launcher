@@ -8,7 +8,7 @@ import android.graphics.Shader;
 import android.view.View;
 
 /**
- * The background: a flat colour with a few soft colour washes. It is drawn once and kept as a GPU
+ * The background: a flat colour with a few soft colour washes. It is drawn once into a GPU
  * texture, so it costs nothing while you move around (it only repaints when the theme changes).
  */
 final class Backdrop extends View {
@@ -17,7 +17,6 @@ final class Backdrop extends View {
 
     Backdrop(Context c) {
         super(c);
-        setLayerType(LAYER_TYPE_HARDWARE, null);
     }
 
     private float lampX, lampY, floorY;
@@ -36,6 +35,9 @@ final class Backdrop extends View {
         invalidate();
     }
 
+    /** The season changed: draw it again. */
+    void refresh() { invalidate(); }
+
     void setDim(boolean on) {
         if (dim == on) return;
         dim = on;
@@ -50,15 +52,17 @@ final class Backdrop extends View {
 
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
+        int look = Season.look();
+        int[] dw = Look.DIM_WASH[look];
         if (dim) {
-            c.drawColor(0xFF161514);
-            wash(c, w * 0.78f, h * 0.15f, w * 0.60f, 0xFFD97757, 56);   // clay
-            wash(c, w * 0.18f, h * 0.92f, w * 0.55f, 0xFFD4A27F, 40);   // kraft
-            wash(c, w * 0.50f, h * 0.50f, w * 0.65f, 0xFF3A3835, 70);   // slate
+            c.drawColor(Look.of(look, true, Look.BASE));
+            wash(c, w * 0.78f, h * 0.15f, w * 0.60f, dw[0], 56);
+            wash(c, w * 0.18f, h * 0.92f, w * 0.55f, dw[1], 40);
+            wash(c, w * 0.50f, h * 0.50f, w * 0.65f, dw[2], 70);
             for (float[] m : Mood.washes()) wash(c, w * m[0], h * m[1], w * m[2], (int) m[3], (int) m[5]);   // the mood of the day
         } else {
-            c.drawColor(0xFF8A7858);
-            wash(c, w, 0, w * 0.75f, 0xFF4A3B28, 110);                      // the far corner stays dim
+            c.drawColor(Look.of(look, false, Look.BASE));
+            wash(c, w, 0, w * 0.75f, Look.of(look, false, Look.CORNER), 110);                      // the far corner stays dim
             for (float[] m : Mood.washes()) wash(c, w * m[0], h * m[1], w * m[2], (int) m[3], (int) m[4]);   // the mood of the day
             if (lampLit) {
                 float lx = lampX > 0 ? lampX : w * 0.09f, ly = lampY > 0 ? lampY : h * 0.70f, fy = floorY > 0 ? floorY : h * 0.985f;
@@ -76,7 +80,7 @@ final class Backdrop extends View {
                 c.drawCircle(0, 0, w * 0.10f, paint);
                 c.restore();
             } else {                                                          // daylight: a broad warm wash from the sky
-                wash(c, w * 0.50f, h * 0.30f, w * 0.90f, 0xFFE9D6A8, 40);                // the sun itself lights the room (see SunLight)
+                wash(c, w * 0.50f, h * 0.30f, w * 0.90f, Look.of(look, false, Look.SKY), 40);                // the sun itself lights the room (see SunLight)
             }
             paint.setShader(null);
         }

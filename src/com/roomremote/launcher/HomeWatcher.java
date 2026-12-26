@@ -18,6 +18,7 @@ import android.view.accessibility.AccessibilityEvent;
 public class HomeWatcher extends AccessibilityService {
     static final String TAG = "RoomHome";
     static final String STOCK_PKG = "com.google.android.apps.tv.launcherx";
+    // The console's HDMI port and its CEC device. These are the only places to change them for another TV or port.
     static final String PS5_CEC = "com.mediatek.tis/.HdmiInputService/HDMI300004";
     static final String PS5_PORT = "com.mediatek.tis/.HdmiInputService/HW4";
 
@@ -27,7 +28,8 @@ public class HomeWatcher extends AccessibilityService {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String lastPkg = "";                // which app was last on screen
     private static HomeWatcher self;
-    static boolean alive() { return self != null; }
+    static final String PING = "roomhome.ping";   // Heal says this to check that we can hear
+    static volatile long heard;                   // when we last heard it
 
     /** Log to logcat and to a file on shared storage. */
     static void note(String m) { if (self != null) self.write(m); }
@@ -103,6 +105,10 @@ public class HomeWatcher extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e.getEventType() == AccessibilityEvent.TYPE_ANNOUNCEMENT) {
+            if (e.getClassName() != null && PING.contentEquals(e.getClassName())) heard = android.os.SystemClock.elapsedRealtime();
+            return;
+        }
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence pkg = e.getPackageName();
         CharSequence cls = e.getClassName();

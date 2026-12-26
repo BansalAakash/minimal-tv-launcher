@@ -1,0 +1,2 @@
+package android.widget; public class ImageView extends android.view.View { android.graphics.Bitmap b; public ImageView(android.content.Context c) { super(c); } public void setImageBitmap(android.graphics.Bitmap x) { b = x; }
+ protected void onDraw(android.graphics.Canvas c) { c.g.drawImage(b.img, 0, 0, getWidth(), getHeight(), null); } }

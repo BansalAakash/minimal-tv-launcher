@@ -1,0 +1,1 @@
+package android.os; public class SystemClock { static long n; public static long uptimeMillis() { return n += 1000; } public static long elapsedRealtime() { return 0; } }

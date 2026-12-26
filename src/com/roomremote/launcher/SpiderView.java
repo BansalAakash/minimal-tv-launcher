@@ -79,6 +79,21 @@ public class SpiderView extends View {
         r.set(0f, 0f, 100f, 80f);
         c.drawOval(r, p);
 
+        if (Season.winter()) {                     // a woolly red scarf for the cold
+            c.save();
+            Path round = new Path();
+            round.addOval(r, Path.Direction.CW);
+            c.clipPath(round);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(11f);
+            p.setColor(0xFFC8453B);
+            c.drawArc(new RectF(-10f, 20f, 110f, 71f), 0f, 180f, false, p);
+            c.restore();
+            p.setStrokeWidth(9f);
+            c.drawLine(74f, 68f, 78f, 86f, p);     // its loose end
+            p.setStyle(Paint.Style.FILL);
+        }
+
         // eyes and pupils
         float[] ex = {20f, 55f};
         for (float x : ex) {

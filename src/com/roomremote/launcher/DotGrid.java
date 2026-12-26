@@ -16,7 +16,6 @@ final class DotGrid extends View {
 
     DotGrid(Context c, int spacingPx, float dotPx, int color) {
         super(c);
-        setLayerType(LAYER_TYPE_HARDWARE, null);
         spacing = spacingPx; dot = dotPx;
         setColor(color);
     }
@@ -50,6 +49,14 @@ final class DotGrid extends View {
                 p.setStrokeWidth(dotPx * 1.1f);
                 p.setStrokeCap(Paint.Cap.ROUND);
                 cv.drawLine(c0 - dotPx * 2.4f, c0 + dotPx * 1.2f, c0 + dotPx * 2.4f, c0 - dotPx * 1.2f, p);
+                break;
+            case 5:   // snowflakes
+                p.setStrokeWidth(dotPx * 0.9f);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                for (int i = 0; i < 3; i++) {
+                    cv.drawLine(c0, c0 - dotPx * 2.6f, c0, c0 + dotPx * 2.6f, p);
+                    cv.rotate(60f, c0, c0);
+                }
                 break;
             default:  // dots
                 cv.drawCircle(c0, c0, dotPx, p);
